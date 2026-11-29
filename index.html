@@ -165,6 +165,64 @@
     .up { color: var(--green-b); font-weight: 800; }
     .down { color: var(--red-b); font-weight: 800; }
     .gold { color: var(--gold); font-weight: 800; }
+
+    .user-bal-box {
+      background: linear-gradient(145deg, #131e36 0%, #0b1222 100%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .user-bal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      background: rgba(13, 20, 36, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .user-bal-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 170px;
+      flex: 1;
+    }
+
+    .user-avatar-sm {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .user-bal-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .user-bal-input {
+      width: 105px !important;
+      padding: 8px 9px !important;
+      font-size: 12.5px !important;
+      font-weight: 800;
+    }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -257,6 +315,25 @@
             <div class="kpi-val" id="aPendingAmt">&#2547;0.00</div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <span>User Wallet &amp; Manual Balance Control</span>
+        <span class="gold" id="aTotalUserBal">&#2547;0.00</span>
+      </div>
+      <div class="user-bal-box">
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:center;">
+          <input type="text" id="inUserSearch" placeholder="নাম, নম্বর বা User ID দিয়ে খুঁজুন..." oninput="renderAdmin()" />
+          <input type="number" id="inDirectAmt" placeholder="টাকার পরিমাণ (BDT)" min="0.01" step="0.01" />
+          <button class="btn-blue" onclick="applyDirectBalanceByInput()" style="padding:10px 14px;">Set / Add</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--muted);">
+          <span>যেকোনো ইউজারের ঘরে অ্যামাউন্ট লিখে <strong>+ Add</strong>, <strong>- Deduct</strong> বা <strong>Set</strong> চাপলে সঙ্গে সঙ্গে ইউজারের অ্যাকাউন্টে দেখাবে।</span>
+          <span id="userFilterCount">0 Users</span>
+        </div>
+        <div class="feed" style="max-height:260px;" id="userBalanceFeed"></div>
       </div>
     </div>
 
@@ -709,6 +786,48 @@
         `).join('');
       }
 
+      const totalBalSum = adminState.users.reduce((s, u) => s + Number(u.balance || 0), 0);
+      const totBalEl = document.getElementById('aTotalUserBal');
+      if (totBalEl) totBalEl.textContent = fmtBDT(totalBalSum);
+
+      const q = (document.getElementById('inUserSearch')?.value || '').trim().toLowerCase();
+      const filteredUsers = adminState.users.filter(u => {
+        if (!q) return true;
+        return String(u.name || '').toLowerCase().includes(q) ||
+               String(u.contact || '').toLowerCase().includes(q) ||
+               String(u.id || '').toLowerCase().includes(q);
+      });
+      const uCountEl = document.getElementById('userFilterCount');
+      if (uCountEl) uCountEl.textContent = `${filteredUsers.length} / ${adminState.users.length} Users`;
+
+      const uFeed = document.getElementById('userBalanceFeed');
+      if (uFeed) {
+        if (!filteredUsers.length) {
+          uFeed.innerHTML = '<div style="color:var(--muted); font-size:12px; padding:6px;">কোনো ইউজার অ্যাকাউন্ট পাওয়া যায়নি।</div>';
+        } else {
+          uFeed.innerHTML = filteredUsers.map(u => {
+            const av = (u.name || 'VT').trim().slice(0, 2).toUpperCase();
+            return `
+              <div class="user-bal-row">
+                <div class="user-bal-meta">
+                  <div class="user-avatar-sm">${av}</div>
+                  <div>
+                    <div style="font-weight:800; font-size:13px; color:#fff;">${u.name || 'User'} <span style="font-size:10.5px; color:var(--muted); font-weight:600;">(${u.id})</span></div>
+                    <div style="font-size:11px; color:var(--muted);">${u.contact || '-'} • Current Balance: <span class="up">${fmtBDT(u.balance)}</span></div>
+                  </div>
+                </div>
+                <div class="user-bal-actions">
+                  <input type="number" class="user-bal-input" id="uAmt_${u.id}" placeholder="টাকা" min="0" step="0.01" />
+                  <button class="btn-up" style="padding:7px 9px;" onclick="mutateUserBalance('${u.id}', 'ADD')">+ Add</button>
+                  <button class="btn-down" style="padding:7px 9px;" onclick="mutateUserBalance('${u.id}', 'SUB')">- Deduct</button>
+                  <button class="btn-blue" style="padding:7px 9px;" onclick="mutateUserBalance('${u.id}', 'SET')">Set</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
       const pend = adminState.payments.filter(p => p.status === 'PENDING');
       document.getElementById('aPendingCount').textContent = pend.length;
       document.getElementById('aPendingAmt').textContent = fmtBDT(pend.reduce((s, x) => s + Number(x.amount), 0));
@@ -803,6 +922,110 @@
       renderAdmin();
     }
 
+    function mutateUserBalance(uid, mode, customVal) {
+      if (!isUnlocked()) return;
+      const u = adminState.users.find(x => x.id === uid);
+      if (!u) {
+        alert('ইউজার খুঁজে পাওয়া যায়নি!');
+        return;
+      }
+
+      let rawAmt = customVal;
+      if (rawAmt === undefined) {
+        const inp = document.getElementById('uAmt_' + uid);
+        rawAmt = inp ? parseFloat(inp.value) : NaN;
+      }
+
+      if (isNaN(rawAmt) || rawAmt < 0) {
+        alert('সঠিক টাকার পরিমাণ (BDT) লিখুন!');
+        return;
+      }
+
+      const curBal = Number(u.balance || 0);
+      let nextBal = curBal;
+      let labelTxt = '';
+
+      if (mode === 'ADD') {
+        if (rawAmt <= 0) {
+          alert('যোগ করার জন্য শূন্যের বড় অ্যামাউন্ট লিখুন!');
+          return;
+        }
+        nextBal = Number((curBal + rawAmt).toFixed(2));
+        labelTxt = `+${fmtBDT(rawAmt)} যোগ হয়েছে`;
+      } else if (mode === 'SUB') {
+        if (rawAmt <= 0) {
+          alert('কাটার জন্য শূন্যের বড় অ্যামাউন্ট লিখুন!');
+          return;
+        }
+        nextBal = Math.max(0, Number((curBal - rawAmt).toFixed(2)));
+        labelTxt = `-${fmtBDT(rawAmt)} কাটা হয়েছে`;
+      } else if (mode === 'SET') {
+        nextBal = Number(rawAmt.toFixed(2));
+        labelTxt = `ব্যালেন্স ${fmtBDT(nextBal)} সেট করা হয়েছে`;
+      }
+
+      const nextUsers = adminState.users.map(item => {
+        if (item.id === uid) {
+          return { ...item, balance: nextBal };
+        }
+        return item;
+      });
+
+      pushCollection('users', DB_KEYS.USERS, nextUsers);
+
+      const logEntry = {
+        id: 'ADM_BAL_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        ts: Date.now(),
+        type: mode === 'SUB' ? 'ADMIN_DEDUCT' : 'ADMIN_CREDIT',
+        userId: u.id,
+        userName: u.name,
+        userContact: u.contact,
+        method: 'Admin Panel',
+        amount: rawAmt,
+        trxId: mode + ' -> ' + fmtBDT(nextBal),
+        number: u.contact || '',
+        status: 'APPROVED',
+        time: new Date().toLocaleTimeString()
+      };
+      pushCollection('payments', DB_KEYS.PAYMENTS, [logEntry, ...adminState.payments]);
+
+      const inp = document.getElementById('uAmt_' + uid);
+      if (inp) inp.value = '';
+
+      renderAdmin();
+      alert(`${u.name} (${u.contact})-এর অ্যাকাউন্টে ${labelTxt}। নতুন ব্যালেন্স: ${fmtBDT(nextBal)}`);
+    }
+
+    function applyDirectBalanceByInput() {
+      if (!isUnlocked()) return;
+      const q = (document.getElementById('inUserSearch')?.value || '').trim().toLowerCase();
+      const rawAmt = parseFloat(document.getElementById('inDirectAmt')?.value);
+      if (!q) {
+        alert('আগে সার্চ বক্সে ইউজারের নাম, নম্বর বা ID লিখুন!');
+        return;
+      }
+      if (isNaN(rawAmt) || rawAmt < 0) {
+        alert('সঠিক টাকার পরিমাণ (BDT) লিখুন!');
+        return;
+      }
+      const matches = adminState.users.filter(u =>
+        String(u.name || '').toLowerCase().includes(q) ||
+        String(u.contact || '').toLowerCase().includes(q) ||
+        String(u.id || '').toLowerCase().includes(q)
+      );
+      if (!matches.length) {
+        alert('এই তথ্য দিয়ে কোনো ইউজার পাওয়া যায়নি!');
+        return;
+      }
+      if (matches.length > 1) {
+        alert('একাধিক ইউজার মিলেছে—নিচের লিস্ট থেকে নির্দিষ্ট ইউজারের পাশে অ্যামাউন্ট লিখে Add/Set চাপুন।');
+        return;
+      }
+      mutateUserBalance(matches[0].id, 'ADD', rawAmt);
+      const dirInp = document.getElementById('inDirectAmt');
+      if (dirInp) dirInp.value = '';
+    }
+
     function decidePay(id, status) {
       const idx = adminState.payments.findIndex(x => x.id === id);
       if (idx === -1 || adminState.payments[idx].status !== 'PENDING') return;
@@ -862,4 +1085,4 @@
     applyLockUI();
   </script>
 </body>
-</html>
+  </html>
