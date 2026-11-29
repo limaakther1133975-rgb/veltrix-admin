@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veltrix Trade — Secure Admin Center (Password Protected)</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #111827;
+      --card: #182235;
+      --border: #25334d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #16a34a;
+      --green-b: #22c55e;
+      --red: #dc2626;
+      --red-b: #ef4444;
+      --blue: #2563eb;
+      --gold: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; }
+
+    /* Admin Login Gate */
+    .login-gate {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 25%, #111b30 0%, #050810 100%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .login-gate.hidden { display: none; }
+
+    .login-box {
+      width: 100%;
+      max-width: 390px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      text-align: center;
+    }
+
+    .login-logo {
+      width: 48px; height: 48px; border-radius: 12px; margin: 0 auto;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      display: grid; place-items: center; font-weight: 900; font-size: 20px;
+    }
+
+    .wrap { max-width: 1120px; margin: 0 auto; display: none; flex-direction: column; gap: 14px; }
+    .wrap.unlocked { display: flex; }
+
+    .topbar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      display: grid; place-items: center; font-weight: 900; font-size: 17px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 15px; display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .card-hd {
+      font-size: 14px; font-weight: 800; color: #e2e8f0;
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .mini-chart-box {
+      position: relative;
+      height: 155px;
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .mini-chart-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
+    }
+
+    .kpi-lbl { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 16px; font-weight: 900; margin-top: 3px; }
+
+    .bar-wrap {
+      height: 10px; width: 100%; background: #0d1424; border-radius: 99px; overflow: hidden; display: flex;
+      border: 1px solid var(--border);
+    }
+    .bar-up { background: var(--green-b); height: 100%; transition: width 0.2s; }
+    .bar-dn { background: var(--red-b); height: 100%; transition: width 0.2s; }
+
+    .switch-box {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border); padding: 10px 12px; border-radius: 10px;
+    }
+
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: var(--red); transition: .2s; border-radius: 28px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background: #fff; transition: .2s; border-radius: 50%;
+    }
+    input:checked + .slider { background: var(--green-b); }
+    input:checked + .slider:before { transform: translateX(24px); }
+
+    .instant-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ctrl-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    button {
+      border: none; border-radius: 9px; padding: 9px 11px; color: #fff; font-weight: 800; font-size: 12px; cursor: pointer;
+      transition: transform 0.08s;
+    }
+    button:active { transform: scale(0.97); }
+
+    .btn-up { background: linear-gradient(180deg, #22c55e, #16a34a); }
+    .btn-down { background: linear-gradient(180deg, #ef4444, #dc2626); }
+    .btn-mid { background: #334155; }
+    .btn-blue { background: var(--blue); }
+    .active-outline { outline: 2px solid #fff; }
+
+    .feed {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; max-height: 220px; overflow-y: auto;
+    }
+
+    .row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 12.5px; gap: 8px;
+    }
+    .row:last-child { border-bottom: none; }
+
+    input {
+      width: 100%; background: var(--card); border: 1px solid var(--border);
+      color: #fff; padding: 10px 12px; border-radius: 9px; font-size: 13px; outline: none;
+    }
+
+    .up { color: var(--green-b); font-weight: 800; }
+    .down { color: var(--red-b); font-weight: 800; }
+    .gold { color: var(--gold); font-weight: 800; }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <!-- PASSWORD LOCK SCREEN -->
+  <div class="login-gate" id="loginGate">
+    <div class="login-box">
+      <div class="login-logo">VT</div>
+      <div style="font-size:18px; font-weight:900;">VELTRIX TRADE ADMIN</div>
+      <div style="font-size:12px; color:var(--muted);">শুধুমাত্র অ্যাডমিনের জন্য সংরক্ষিত • পাসওয়ার্ড দিয়ে লগইন করুন</div>
+      <input type="password" id="adminPassInput" placeholder="অ্যাডমিন পাসওয়ার্ড লিখুন" onkeydown="if(event.key==='Enter') verifyAdminLogin()" />
+      <div id="loginErrorMsg" style="font-size:12px; color:var(--red-b); display:none;">ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।</div>
+      <button class="btn-up" style="padding:11px; font-size:13px;" onclick="verifyAdminLogin()">Unlock Admin Panel</button>
+    </div>
+  </div>
+
+  <!-- MAIN ADMIN DASHBOARD (HIDDEN UNTIL UNLOCKED) -->
+  <div class="wrap" id="adminMainWrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo">VT</div>
+        <div>
+          <div style="font-weight:900; font-size:17px;">VELTRIX TRADE — INSTANT LIVE CHART &amp; ADMIN</div>
+          <div style="font-size:12px; color:var(--muted);">Separate 30s &amp; 1m Charts &amp; Timers • Instant UP/DOWN Push • Live Bet Chat</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <div class="kpi" style="padding:8px 14px;">
+          <div class="kpi-lbl">Sync Status</div>
+          <div style="font-weight:900; font-size:13px;" id="syncBadge">Local Mode</div>
+        </div>
+        <div class="kpi" style="padding:8px 14px;">
+          <div class="kpi-lbl">Users</div>
+          <div style="font-weight:900; font-size:15px;" id="aUsers">0</div>
+        </div>
+        <button class="btn-down" style="padding:10px 14px;" onclick="lockAdminPanel()">Lock / Logout</button>
+      </div>
+    </div>
+
+    <!-- SEPARATE 30s & 1m LIVE CHART + CONTROL DECKS -->
+    <div class="grid-2">
+      <div class="card" id="sec_p30"></div>
+      <div class="card" id="sec_p60"></div>
+    </div>
+
+    <!-- Live Bet Chat Feed -->
+    <div class="card">
+      <div class="card-hd">
+        <span>Live Bet Chat Feed (সব ইউজারের লাইভ ট্রেড আপডেট)</span>
+        <span class="up">● REALTIME</span>
+      </div>
+      <div class="feed" id="liveChatFeed"></div>
+    </div>
+
+    <!-- Settings & Pending Summary -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hd"><span>bKash / Nagad, Payout &amp; Admin Password</span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label class="kpi-lbl">bKash Personal</label>
+            <input type="text" id="inBkash" />
+          </div>
+          <div>
+            <label class="kpi-lbl">Nagad Personal</label>
+            <input type="text" id="inNagad" />
+          </div>
+          <div>
+            <label class="kpi-lbl">Payout Profit (%)</label>
+            <input type="number" id="inPayout" min="50" max="98" />
+          </div>
+          <div>
+            <label class="kpi-lbl">Change Admin Password</label>
+            <input type="text" id="inNewAdminPass" placeholder="নতুন পাসওয়ার্ড" />
+          </div>
+        </div>
+        <button class="btn-blue" style="width:100%;" onclick="saveCfg()">Save All Settings</button>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span>Pending Wallet Requests</span></div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-lbl">Pending Count</div>
+            <div class="kpi-val gold" id="aPendingCount">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">Pending BDT</div>
+            <div class="kpi-val" id="aPendingAmt">&#2547;0.00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span>bKash / Nagad Deposit &amp; Withdraw Requests</span></div>
+      <div class="feed" style="max-height:260px;" id="payFeed"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       DEFAULT ADMIN PASSWORD (আপনি চাইলে এখান থেকেও বা প্যানেলের ভেতর থেকে পরিবর্তন করতে পারবেন)
+       ========================================================================= */
+    const DEFAULT_ADMIN_PASSWORD = "sojib@2026";
+    const ADMIN_AUTH_SESSION_KEY = "vt_admin_unlocked_v4";
+
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyBSBT9uEGuIkIOUihdHX9AgjYynVsFyRHs",
+        authDomain: "veltrix-trade-4605b.firebaseapp.com",
+        databaseURL: "https://veltrix-trade-4605b-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "veltrix-trade-4605b",
+        storageBucket: "veltrix-trade-4605b.firebasestorage.app",
+        messagingSenderId: "47448384021",
+        appId: "1:47448384021:web:4e51478179042ae78ee41c",
+        measurementId: "G-4YQRQDGV6S"
+      };
+
+    let fbDb = null;
+    let useFirebase = false;
+    try {
+      if (FIREBASE_CONFIG.databaseURL && !FIREBASE_CONFIG.databaseURL.includes("YOUR_PROJECT_ID")) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+        fbDb = firebase.database();
+        useFirebase = true;
+      }
+    } catch (e) {
+      useFirebase = false;
+    }
+
+    const DB_KEYS = {
+      USERS: 'vt_fb_users_v4',
+      POOLS: 'vt_fb_pools_v4',
+      CFG: 'vt_fb_cfg_v4',
+      BETS: 'vt_fb_bets_v4',
+      PAYMENTS: 'vt_fb_payments_v4',
+      IMPULSE: 'vt_fb_impulse_v4'
+    };
+
+    const DEFAULT_CFG = {
+      payoutPercent: 88,
+      bkashNumber: '01700000000',
+      nagadNumber: '01800000000',
+      adminPassword: DEFAULT_ADMIN_PASSWORD
+    };
+
+    const DEFAULT_POOLS = {
+      p30: { autoMarket: true, forceDirection: 'NONE', roundId: 1, timeLeft: 30, price: 1357.43, activeTraders: 142, autoTraders: true, minTraders: 90, maxTraders: 260 },
+      p60: { autoMarket: true, forceDirection: 'NONE', roundId: 1, timeLeft: 60, price: 1357.43, activeTraders: 184, autoTraders: true, minTraders: 120, maxTraders: 340 }
+    };
+
+    let adminState = {
+      users: [],
+      cfg: { ...DEFAULT_CFG },
+      pools: { p30: { ...DEFAULT_POOLS.p30 }, p60: { ...DEFAULT_POOLS.p60 } },
+      bets: [],
+      payments: []
+    };
+
+    const miniSeries = { p30: [], p60: [] };
+
+    function initMiniSeries(key, basePrice) {
+      let p = basePrice || 1357.43;
+      const arr = [];
+      for (let i = 0; i < 16; i++) {
+        const open = p;
+        const close = Number((open + (Math.random() - 0.48) * 0.35).toFixed(2));
+        arr.push({
+          open,
+          close,
+          high: Number((Math.max(open, close) + 0.12).toFixed(2)),
+          low: Number((Math.min(open, close) - 0.12).toFixed(2))
+        });
+        p = close;
+      }
+      arr.push({ open: p, close: p, high: p, low: p });
+      miniSeries[key] = arr;
+    }
+
+    function readLocal(k, def) {
+      try {
+        const v = localStorage.getItem(k);
+        return v ? JSON.parse(v) : def;
+      } catch (e) {
+        return def;
+      }
+    }
+
+    function writeLocal(k, v) {
+      localStorage.setItem(k, JSON.stringify(v));
+    }
+
+    function objToList(obj) {
+      if (!obj) return [];
+      if (Array.isArray(obj)) return obj.filter(Boolean);
+      return Object.values(obj).filter(Boolean);
+    }
+
+    adminState.users = readLocal(DB_KEYS.USERS, []);
+    adminState.cfg = { ...DEFAULT_CFG, ...readLocal(DB_KEYS.CFG, {}) };
+    const lp = readLocal(DB_KEYS.POOLS, {});
+    adminState.pools.p30 = { ...DEFAULT_POOLS.p30, ...(lp.p30 || {}) };
+    adminState.pools.p60 = { ...DEFAULT_POOLS.p60, ...(lp.p60 || {}) };
+    adminState.bets = readLocal(DB_KEYS.BETS, []);
+    adminState.payments = readLocal(DB_KEYS.PAYMENTS, []);
+
+    initMiniSeries('p30', adminState.pools.p30.price);
+    initMiniSeries('p60', adminState.pools.p60.price);
+
+    function isUnlocked() {
+      return sessionStorage.getItem(ADMIN_AUTH_SESSION_KEY) === '1';
+    }
+
+    function applyLockUI() {
+      const ok = isUnlocked();
+      document.getElementById('loginGate').classList.toggle('hidden', ok);
+      document.getElementById('adminMainWrap').classList.toggle('unlocked', ok);
+      if (ok) renderAdmin();
+    }
+
+    function verifyAdminLogin() {
+      const entered = document.getElementById('adminPassInput').value.trim();
+      const validPass = adminState.cfg.adminPassword || DEFAULT_ADMIN_PASSWORD;
+      const errEl = document.getElementById('loginErrorMsg');
+
+      if (entered && entered === validPass) {
+        sessionStorage.setItem(ADMIN_AUTH_SESSION_KEY, '1');
+        errEl.style.display = 'none';
+        document.getElementById('adminPassInput').value = '';
+        applyLockUI();
+      } else {
+        errEl.style.display = 'block';
+      }
+    }
+
+    function lockAdminPanel() {
+      sessionStorage.removeItem(ADMIN_AUTH_SESSION_KEY);
+      applyLockUI();
+    }
+
+    if (useFirebase && fbDb) {
+      document.getElementById('syncBadge').textContent = 'Firebase LIVE';
+      document.getElementById('syncBadge').className = 'up';
+
+      fbDb.ref('veltrix/users').on('value', s => {
+        adminState.users = objToList(s.val());
+        writeLocal(DB_KEYS.USERS, adminState.users);
+        if (isUnlocked()) renderAdmin();
+      });
+      fbDb.ref('veltrix/cfg').on('value', s => {
+        if (s.val()) {
+          adminState.cfg = { ...DEFAULT_CFG, ...s.val() };
+          writeLocal(DB_KEYS.CFG, adminState.cfg);
+          if (isUnlocked()) renderAdmin();
+        }
+      });
+      fbDb.ref('veltrix/pools').on('value', s => {
+        if (s.val()) {
+          adminState.pools.p30 = { ...DEFAULT_POOLS.p30, ...(s.val().p30 || {}) };
+          adminState.pools.p60 = { ...DEFAULT_POOLS.p60, ...(s.val().p60 || {}) };
+          writeLocal(DB_KEYS.POOLS, adminState.pools);
+          if (isUnlocked()) renderAdmin();
+        }
+      });
+      fbDb.ref('veltrix/bets').on('value', s => {
+        adminState.bets = objToList(s.val());
+        writeLocal(DB_KEYS.BETS, adminState.bets);
+        if (isUnlocked()) renderAdmin();
+      });
+      fbDb.ref('veltrix/payments').on('value', s => {
+        adminState.payments = objToList(s.val()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        writeLocal(DB_KEYS.PAYMENTS, adminState.payments);
+        if (isUnlocked()) renderAdmin();
+      });
+    }
+
+    function fmtBDT(n) {
+      return '\u09F3' + Number(n || 0).toLocaleString('en-BD', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function pushCollection(colName, localKey, list) {
+      adminState[colName] = list;
+      writeLocal(localKey, list);
+      if (useFirebase && fbDb) {
+        const mapObj = {};
+        list.forEach(item => { if (item && item.id) mapObj[item.id] = item; });
+        fbDb.ref('veltrix/' + colName).set(mapObj);
+      }
+    }
+
+    function pushPools() {
+      writeLocal(DB_KEYS.POOLS, adminState.pools);
+      if (useFirebase && fbDb) {
+        fbDb.ref('veltrix/pools').set(adminState.pools);
+      }
+    }
+
+    function instantMove(poolKey, dir) {
+      if (!isUnlocked()) return;
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      const delta = dir === 'UP' ? 0.32 : -0.32;
+      const newPrice = Math.max(100, Number(((p.price || 1357.43) + delta).toFixed(2)));
+      p.price = newPrice;
+      p.autoMarket = false;
+      p.forceDirection = dir;
+      adminState.pools[poolKey] = p;
+      pushPools();
+
+      const impObj = {
+        id: 'IMP_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        pool: poolKey,
+        direction: dir,
+        price: newPrice,
+        ts: Date.now()
+      };
+      writeLocal(DB_KEYS.IMPULSE, impObj);
+      if (useFirebase && fbDb) {
+        fbDb.ref('veltrix/impulse').set(impObj);
+      }
+
+      const arr = miniSeries[poolKey];
+      if (arr && arr.length) {
+        const cur = arr[arr.length - 1];
+        cur.close = newPrice;
+        cur.high = Math.max(cur.high, newPrice);
+        cur.low = Math.min(cur.low, newPrice);
+      }
+
+      drawMiniChart(poolKey);
+      renderAdmin();
+    }
+
+    function drawMiniChart(poolKey) {
+      const canvas = document.getElementById('miniCanvas_' + poolKey);
+      if (!canvas) return;
+      const box = canvas.parentElement.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = box.width * dpr;
+      canvas.height = box.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = box.width;
+      const H = box.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const series = (miniSeries[poolKey] || []).slice(-16);
+      if (!series.length) return;
+
+      let minP = Infinity, maxP = -Infinity;
+      series.forEach(c => {
+        if (c.low < minP) minP = c.low;
+        if (c.high > maxP) maxP = c.high;
+      });
+      const pad = Math.max(0.12, (maxP - minP) * 0.2);
+      minP -= pad;
+      maxP += pad;
+
+      const toY = v => H - 14 - ((v - minP) / (maxP - minP || 1)) * (H - 26);
+      const slot = (W - 20) / series.length;
+      const cw = Math.max(5, Math.min(12, slot * 0.6));
+
+      series.forEach((c, i) => {
+        const cx = 10 + i * slot + slot / 2;
+        const up = c.close >= c.open;
+        const col = up ? '#22c55e' : '#ef4444';
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx, toY(c.high));
+        ctx.lineTo(cx, toY(c.low));
+        ctx.stroke();
+
+        const y1 = toY(c.open);
+        const y2 = toY(c.close);
+        ctx.fillStyle = col;
+        ctx.fillRect(cx - cw / 2, Math.min(y1, y2), cw, Math.max(3, Math.abs(y2 - y1)));
+      });
+    }
+
+    let cfgLoaded = false;
+
+    function buildPoolSectionHtml(poolKey, titleText) {
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      const bets = adminState.bets.filter(b => b.pool === poolKey && b.roundId === p.roundId);
+      const upB = bets.filter(b => b.direction === 'UP');
+      const dnB = bets.filter(b => b.direction === 'DOWN');
+
+      const upUsers = new Set(upB.map(x => x.userId)).size;
+      const dnUsers = new Set(dnB.map(x => x.userId)).size;
+      const upAmt = upB.reduce((s, x) => s + Number(x.amount), 0);
+      const dnAmt = dnB.reduce((s, x) => s + Number(x.amount), 0);
+      const totAmt = upAmt + dnAmt;
+
+      const upPct = totAmt > 0 ? Math.round((upAmt / totAmt) * 100) : 0;
+      const dnPct = totAmt > 0 ? (100 - upPct) : 0;
+      const barUp = totAmt > 0 ? upPct : 50;
+      const barDn = totAmt > 0 ? dnPct : 50;
+
+      let dominantText = 'সমান / কোনো বেট নেই';
+      if (upAmt > dnAmt) dominantText = `UP-এ বেশি (${upPct}% vs ${dnPct}%)`;
+      else if (dnAmt > upAmt) dominantText = `DOWN-এ বেশি (${dnPct}% vs ${upPct}%)`;
+
+      const mins = Math.floor(p.timeLeft / 60);
+      const secs = p.timeLeft % 60;
+      const tStr = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+
+      return `
+        <div class="card-hd">
+          <span>${titleText} • Round #${p.roundId}</span>
+          <span class="gold">${tStr} • ${(p.price || 1357.43).toFixed(2)}</span>
+        </div>
+
+        <div class="mini-chart-box">
+          <canvas id="miniCanvas_${poolKey}"></canvas>
+        </div>
+
+        <div class="instant-btns">
+          <button class="btn-up" onclick="instantMove('${poolKey}', 'UP')">&#9650; INSTANT UP NOW</button>
+          <button class="btn-down" onclick="instantMove('${poolKey}', 'DOWN')">&#9660; INSTANT DOWN NOW</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-lbl">&#9650; UP Users &amp; BDT</div>
+            <div class="kpi-val up">${upUsers} জন • ${fmtBDT(upAmt)}</div>
+            <div class="kpi-lbl" style="margin-top:2px;">Share: <strong>${upPct}%</strong></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">&#9660; DOWN Users &amp; BDT</div>
+            <div class="kpi-val down">${dnUsers} জন • ${fmtBDT(dnAmt)}</div>
+            <div class="kpi-lbl" style="margin-top:2px;">Share: <strong>${dnPct}%</strong></div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:5px;">
+            <span>Pool: <strong class="gold">${fmtBDT(totAmt)}</strong></span>
+            <span>${dominantText}</span>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-up" style="width:${barUp}%;"></div>
+            <div class="bar-dn" style="width:${barDn}%;"></div>
+          </div>
+        </div>
+
+        <div class="switch-box">
+          <div>
+            <div style="font-weight:800; font-size:13px;">${p.autoMarket ? 'Auto Market: ON' : 'Manual Mode: ON (Switch OFF)'}</div>
+            <div style="font-size:11px; color:var(--muted);">Auto ON করলে চার্ট নিজে আপ-ডাউন করবে</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" ${p.autoMarket ? 'checked' : ''} onchange="togglePoolAuto('${poolKey}', this.checked)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="ctrl-btns">
+          <button class="btn-up ${!p.autoMarket && p.forceDirection === 'UP' ? 'active-outline' : ''}" onclick="setForce('${poolKey}', 'UP')">Hold UP</button>
+          <button class="btn-down ${!p.autoMarket && p.forceDirection === 'DOWN' ? 'active-outline' : ''}" onclick="setForce('${poolKey}', 'DOWN')">Hold DOWN</button>
+          <button class="btn-mid ${!p.autoMarket && p.forceDirection === 'NONE' ? 'active-outline' : ''}" onclick="setForce('${poolKey}', 'NONE')">Neutral</button>
+        </div>
+
+        <div class="kpi" style="margin-top:4px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <div class="kpi-lbl">Active Traders Control (${poolKey === 'p30' ? '30s' : '1m'})</div>
+              <div class="kpi-val gold" id="traderValShow_${poolKey}">${Number(p.activeTraders || 0)} জন Online</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="kpi-lbl">Auto +/-</span>
+              <label class="switch">
+                <input type="checkbox" ${p.autoTraders !== false ? 'checked' : ''} onchange="toggleAutoTraders('${poolKey}', this.checked)" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
+            <div>
+              <label class="kpi-lbl">Fixed / Current</label>
+              <input type="number" id="inTradersCur_${poolKey}" value="${Number(p.activeTraders || 0)}" min="0" />
+            </div>
+            <div>
+              <label class="kpi-lbl">Auto Min</label>
+              <input type="number" id="inTradersMin_${poolKey}" value="${Number(p.minTraders || 80)}" min="0" />
+            </div>
+            <div>
+              <label class="kpi-lbl">Auto Max</label>
+              <input type="number" id="inTradersMax_${poolKey}" value="${Number(p.maxTraders || 300)}" min="1" />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr 2fr; gap:6px; margin-top:8px;">
+            <button class="btn-mid" onclick="nudgeTraders('${poolKey}', -15)">-15 জন</button>
+            <button class="btn-mid" onclick="nudgeTraders('${poolKey}', 15)">+15 জন</button>
+            <button class="btn-blue" onclick="applyTraderConfig('${poolKey}')">Update Active Count</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdmin() {
+      if (!isUnlocked()) return;
+      document.getElementById('aUsers').textContent = adminState.users.length;
+      document.getElementById('sec_p30').innerHTML = buildPoolSectionHtml('p30', '30 SEC CHART & TIMER');
+      document.getElementById('sec_p60').innerHTML = buildPoolSectionHtml('p60', '1 MIN CHART & TIMER');
+      drawMiniChart('p30');
+      drawMiniChart('p60');
+
+      if (!cfgLoaded) {
+        document.getElementById('inBkash').value = adminState.cfg.bkashNumber;
+        document.getElementById('inNagad').value = adminState.cfg.nagadNumber;
+        document.getElementById('inPayout').value = adminState.cfg.payoutPercent;
+        document.getElementById('inNewAdminPass').value = adminState.cfg.adminPassword || DEFAULT_ADMIN_PASSWORD;
+        cfgLoaded = true;
+      }
+
+      const chatEl = document.getElementById('liveChatFeed');
+      if (!adminState.bets.length) {
+        chatEl.innerHTML = '<div style="color:var(--muted); font-size:12px; padding:6px;">এখনো কোনো লাইভ বেট নেই।</div>';
+      } else {
+        chatEl.innerHTML = [...adminState.bets].sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(b => `
+          <div class="row">
+            <div>
+              <span class="gold">[${b.pool === 'p30' ? '30s' : '1m'} #${b.roundId}]</span>
+              <strong>${b.userName}</strong> লাগিয়েছে
+              <span class="${b.direction === 'UP' ? 'up' : 'down'}">${b.direction}</span>
+            </div>
+            <div>
+              <strong>${fmtBDT(b.amount)}</strong>
+              <span style="font-size:10px; color:var(--muted); margin-left:6px;">${b.time}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const pend = adminState.payments.filter(p => p.status === 'PENDING');
+      document.getElementById('aPendingCount').textContent = pend.length;
+      document.getElementById('aPendingAmt').textContent = fmtBDT(pend.reduce((s, x) => s + Number(x.amount), 0));
+
+      const payEl = document.getElementById('payFeed');
+      if (!adminState.payments.length) {
+        payEl.innerHTML = '<div style="color:var(--muted); font-size:12px; padding:6px;">কোনো পেমেন্ট রিকোয়েস্ট নেই।</div>';
+      } else {
+        payEl.innerHTML = adminState.payments.map(p => {
+          const act = p.status === 'PENDING' ? `
+            <div style="display:flex; gap:6px;">
+              <button class="btn-up" style="padding:5px 10px;" onclick="decidePay('${p.id}', 'APPROVED')">Approve</button>
+              <button class="btn-down" style="padding:5px 10px;" onclick="decidePay('${p.id}', 'REJECTED')">Reject</button>
+            </div>
+          ` : `<span class="${p.status === 'APPROVED' ? 'up' : 'down'}">${p.status}</span>`;
+
+          return `
+            <div class="row">
+              <div>
+                <div><strong>${p.userName}</strong> (${p.userContact}) — <strong>${p.type}</strong> (${p.method})</div>
+                <div style="font-size:11px; color:var(--muted);">
+                  Amount: <span class="gold">${fmtBDT(p.amount)}</span> •
+                  ${p.trxId ? 'TrxID: <strong>' + p.trxId + '</strong>' : 'Number: <strong>' + p.number + '</strong>'} •
+                  ${p.time}
+                </div>
+              </div>
+              ${act}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function togglePoolAuto(poolKey, isChecked) {
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      p.autoMarket = isChecked;
+      if (isChecked) p.forceDirection = 'NONE';
+      adminState.pools[poolKey] = p;
+      pushPools();
+      renderAdmin();
+    }
+
+    function setForce(poolKey, dir) {
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      p.autoMarket = false;
+      p.forceDirection = dir;
+      adminState.pools[poolKey] = p;
+      pushPools();
+      renderAdmin();
+    }
+
+    function toggleAutoTraders(poolKey, checked) {
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      p.autoTraders = checked;
+      adminState.pools[poolKey] = p;
+      pushPools();
+      renderAdmin();
+    }
+
+    function nudgeTraders(poolKey, diff) {
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      p.activeTraders = Math.max(0, Number(p.activeTraders || 0) + diff);
+      adminState.pools[poolKey] = p;
+      pushPools();
+      renderAdmin();
+    }
+
+    function applyTraderConfig(poolKey) {
+      const p = adminState.pools[poolKey] || DEFAULT_POOLS[poolKey];
+      const curEl = document.getElementById('inTradersCur_' + poolKey);
+      const minEl = document.getElementById('inTradersMin_' + poolKey);
+      const maxEl = document.getElementById('inTradersMax_' + poolKey);
+      if (curEl) p.activeTraders = Math.max(0, parseInt(curEl.value, 10) || 0);
+      if (minEl) p.minTraders = Math.max(0, parseInt(minEl.value, 10) || 0);
+      if (maxEl) p.maxTraders = Math.max(p.minTraders + 1, parseInt(maxEl.value, 10) || 250);
+      adminState.pools[poolKey] = p;
+      pushPools();
+      renderAdmin();
+    }
+
+    function saveCfg() {
+      adminState.cfg.bkashNumber = document.getElementById('inBkash').value.trim() || adminState.cfg.bkashNumber;
+      adminState.cfg.nagadNumber = document.getElementById('inNagad').value.trim() || adminState.cfg.nagadNumber;
+      const p = parseInt(document.getElementById('inPayout').value, 10);
+      if (!isNaN(p) && p >= 50 && p <= 98) adminState.cfg.payoutPercent = p;
+      const np = document.getElementById('inNewAdminPass').value.trim();
+      if (np) adminState.cfg.adminPassword = np;
+
+      writeLocal(DB_KEYS.CFG, adminState.cfg);
+      if (useFirebase && fbDb) fbDb.ref('veltrix/cfg').set(adminState.cfg);
+      alert('Veltrix Trade সেটিংস ও অ্যাডমিন পাসওয়ার্ড সেভ হয়েছে!');
+      renderAdmin();
+    }
+
+    function decidePay(id, status) {
+      const idx = adminState.payments.findIndex(x => x.id === id);
+      if (idx === -1 || adminState.payments[idx].status !== 'PENDING') return;
+      const item = { ...adminState.payments[idx], status };
+      const nextPays = [...adminState.payments];
+      nextPays[idx] = item;
+      pushCollection('payments', DB_KEYS.PAYMENTS, nextPays);
+
+      if (status === 'APPROVED' && item.type === 'DEPOSIT') {
+        const nextUsers = adminState.users.map(u => {
+          if (u.id === item.userId) {
+            return { ...u, balance: Number((Number(u.balance || 0) + Number(item.amount)).toFixed(2)) };
+          }
+          return u;
+        });
+        pushCollection('users', DB_KEYS.USERS, nextUsers);
+      } else if (status === 'REJECTED' && item.type === 'WITHDRAW') {
+        const nextUsers = adminState.users.map(u => {
+          if (u.id === item.userId) {
+            return { ...u, balance: Number((Number(u.balance || 0) + Number(item.amount)).toFixed(2)) };
+          }
+          return u;
+        });
+        pushCollection('users', DB_KEYS.USERS, nextUsers);
+      }
+
+      renderAdmin();
+    }
+
+    setInterval(() => {
+      if (!isUnlocked()) return;
+      ['p30', 'p60'].forEach(k => {
+        const p = adminState.pools[k] || DEFAULT_POOLS[k];
+        const curPrice = p.price || 1357.43;
+        const arr = miniSeries[k] || [];
+        if (arr.length) {
+          const last = arr[arr.length - 1];
+          last.close = curPrice;
+          last.high = Math.max(last.high, curPrice);
+          last.low = Math.min(last.low, curPrice);
+        }
+      });
+      renderAdmin();
+    }, 1000);
+
+    window.addEventListener('storage', () => {
+      adminState.users = readLocal(DB_KEYS.USERS, adminState.users);
+      adminState.cfg = { ...DEFAULT_CFG, ...readLocal(DB_KEYS.CFG, adminState.cfg) };
+      const lp = readLocal(DB_KEYS.POOLS, adminState.pools);
+      adminState.pools.p30 = { ...DEFAULT_POOLS.p30, ...(lp.p30 || {}) };
+      adminState.pools.p60 = { ...DEFAULT_POOLS.p60, ...(lp.p60 || {}) };
+      adminState.bets = readLocal(DB_KEYS.BETS, adminState.bets);
+      adminState.payments = readLocal(DB_KEYS.PAYMENTS, adminState.payments);
+      if (isUnlocked()) renderAdmin();
+    });
+
+    applyLockUI();
+  </script>
+</body>
+</html>
