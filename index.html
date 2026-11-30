@@ -247,7 +247,7 @@
         <div class="logo">VT</div>
         <div>
           <div style="font-weight:900; font-size:17px;">VELTRIX TRADE — INSTANT LIVE CHART &amp; ADMIN</div>
-          <div style="font-size:12px; color:var(--muted);">Separate 30s &amp; 1m Charts &amp; Timers • Instant UP/DOWN Push • Live Bet Chat</div>
+          <div style="font-size:12px; color:var(--muted);">Live 30s &amp; 1m Period, Countdown &amp; Signal Sync • Instant UP/DOWN Push • Live Bet Chat</div>
         </div>
       </div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -390,8 +390,8 @@
     };
 
     const DEFAULT_POOLS = {
-      p30: { autoMarket: true, forceDirection: 'NONE', roundId: 1, timeLeft: 30, price: 1357.43, activeTraders: 142, autoTraders: true, minTraders: 90, maxTraders: 260 },
-      p60: { autoMarket: true, forceDirection: 'NONE', roundId: 1, timeLeft: 60, price: 1357.43, activeTraders: 184, autoTraders: true, minTraders: 120, maxTraders: 340 }
+      p30: { autoMarket: true, forceDirection: 'NONE', roundId: 1, periodId: '', timeLeft: 30, price: 1357.43, lastSignal: 'AUTO', activeTraders: 142, autoTraders: true, minTraders: 90, maxTraders: 260 },
+      p60: { autoMarket: true, forceDirection: 'NONE', roundId: 1, periodId: '', timeLeft: 60, price: 1357.43, lastSignal: 'AUTO', activeTraders: 184, autoTraders: true, minTraders: 120, maxTraders: 340 }
     };
 
     let adminState = {
@@ -551,6 +551,7 @@
       p.price = newPrice;
       p.autoMarket = false;
       p.forceDirection = dir;
+      p.lastSignal = dir;
       adminState.pools[poolKey] = p;
       pushPools();
 
@@ -652,14 +653,40 @@
       if (upAmt > dnAmt) dominantText = `UP-এ বেশি (${upPct}% vs ${dnPct}%)`;
       else if (dnAmt > upAmt) dominantText = `DOWN-এ বেশি (${dnPct}% vs ${upPct}%)`;
 
-      const mins = Math.floor(p.timeLeft / 60);
-      const secs = p.timeLeft % 60;
+      const safeTimeLeft = Math.max(0, Number(p.timeLeft || 0));
+      const mins = Math.floor(safeTimeLeft / 60);
+      const secs = safeTimeLeft % 60;
       const tStr = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      const periodDisplay = p.periodId ? `${p.periodId} (#${p.roundId})` : `#${p.roundId}`;
+
+      const series = miniSeries[poolKey] || [];
+      const lastCandle = series.length ? series[series.length - 1] : null;
+      let candleDir = 'FLAT';
+      if (lastCandle) {
+        if (lastCandle.close > lastCandle.open) candleDir = 'UP';
+        else if (lastCandle.close < lastCandle.open) candleDir = 'DOWN';
+      }
+      if (!p.autoMarket && p.forceDirection && p.forceDirection !== 'NONE') {
+        candleDir = p.forceDirection;
+      }
+
+      const signalBadgeText = !p.autoMarket
+        ? (p.forceDirection === 'UP' ? 'ADMIN: HOLD / PUSH UP' : p.forceDirection === 'DOWN' ? 'ADMIN: HOLD / PUSH DOWN' : 'ADMIN: MANUAL NEUTRAL')
+        : (candleDir === 'UP' ? 'AUTO SIGNAL: ▲ UP' : candleDir === 'DOWN' ? 'AUTO SIGNAL: ▼ DOWN' : 'AUTO SIGNAL: ● LIVE');
+
+      const signalBadgeClass = candleDir === 'UP' ? 'up' : (candleDir === 'DOWN' ? 'down' : 'gold');
+      const endStatusText = safeTimeLeft <= 5
+        ? `${safeTimeLeft}s পর রাউন্ড শেষ হয়ে নতুন পিরিয়ড শুরু হবে`
+        : `${safeTimeLeft}s বাকি • শেষ হলে নতুন রাউন্ড শুরু`;
 
       return `
         <div class="card-hd">
-          <span>${titleText} • Round #${p.roundId}</span>
-          <span class="gold">${tStr} • ${(p.price || 1357.43).toFixed(2)}</span>
+          <span>${titleText} • Period ${periodDisplay}</span>
+          <span class="gold">${tStr} (${safeTimeLeft}s) • ${(p.price || 1357.43).toFixed(2)}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--border); border-radius:9px; padding:7px 10px; font-size:11.5px; gap:8px; flex-wrap:wrap;">
+          <span>Direction: <span class="${signalBadgeClass}">${signalBadgeText}</span></span>
+          <span style="color:var(--muted);">${endStatusText}</span>
         </div>
 
         <div class="mini-chart-box">
@@ -1057,17 +1084,60 @@
 
     setInterval(() => {
       if (!isUnlocked()) return;
+      let poolsChanged = false;
       ['p30', 'p60'].forEach(k => {
-        const p = adminState.pools[k] || DEFAULT_POOLS[k];
-        const curPrice = p.price || 1357.43;
+        const defaultDuration = k === 'p30' ? 30 : 60;
+        const p = adminState.pools[k] || { ...DEFAULT_POOLS[k], timeLeft: defaultDuration };
+        let tLeft = Number(p.timeLeft);
+        if (isNaN(tLeft) || tLeft < 0) tLeft = defaultDuration;
+
+        if (tLeft > 1) {
+          p.timeLeft = tLeft - 1;
+        } else {
+          p.roundId = (Number(p.roundId) || 1) + 1;
+          p.timeLeft = defaultDuration;
+          if (p.periodId) {
+            const numericPeriod = parseInt(String(p.periodId).replace(/\D/g, ''), 10);
+            if (!isNaN(numericPeriod)) {
+              const prefix = String(p.periodId).replace(/\d+$/, '');
+              p.periodId = `${prefix}${numericPeriod + 1}`;
+            }
+          }
+          const startPrice = Number(p.price || 1357.43);
+          miniSeries[k] = [...(miniSeries[k] || []).slice(-15), { open: startPrice, close: startPrice, high: startPrice, low: startPrice }];
+        }
+
+        let nextPrice = Number(p.price || 1357.43);
+        if (p.autoMarket) {
+          const step = Number(((Math.random() - 0.48) * 0.24).toFixed(2));
+          nextPrice = Math.max(100, Number((nextPrice + step).toFixed(2)));
+          p.lastSignal = step >= 0 ? 'UP' : 'DOWN';
+        } else if (p.forceDirection === 'UP') {
+          nextPrice = Math.max(100, Number((nextPrice + 0.14).toFixed(2)));
+          p.lastSignal = 'UP';
+        } else if (p.forceDirection === 'DOWN') {
+          nextPrice = Math.max(100, Number((nextPrice - 0.14).toFixed(2)));
+          p.lastSignal = 'DOWN';
+        } else {
+          p.lastSignal = 'NEUTRAL';
+        }
+
+        p.price = nextPrice;
+        adminState.pools[k] = p;
+        poolsChanged = true;
+
         const arr = miniSeries[k] || [];
         if (arr.length) {
           const last = arr[arr.length - 1];
-          last.close = curPrice;
-          last.high = Math.max(last.high, curPrice);
-          last.low = Math.min(last.low, curPrice);
+          last.close = nextPrice;
+          last.high = Math.max(last.high, nextPrice);
+          last.low = Math.min(last.low, nextPrice);
         }
       });
+
+      if (poolsChanged) {
+        writeLocal(DB_KEYS.POOLS, adminState.pools);
+      }
       renderAdmin();
     }, 1000);
 
@@ -1085,4 +1155,4 @@
     applyLockUI();
   </script>
 </body>
-  </html>
+              </html>
